@@ -1,7 +1,7 @@
 # Ponderada: um Transformer para o abM
 
-**Nome:** (seu nome)
-**Matrícula:** (sua matrícula)
+**Nome:** Rafael Santana Rodrigues
+**Matrícula:** A2025.1A.0288
 
 ## Como rodar os testes
 
