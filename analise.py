@@ -27,7 +27,11 @@ def regra_da_maioria(X, k: int) -> np.ndarray:
         [0, 1, 2, 1, 0]    -> 0        (empate 2 a 2: o menor id)
     """
     # TODO: regra da maioria
-    raise NotImplementedError("TODO: regra da maioria")
+    X = np.asarray(X)
+    # contagens[i, s] = quantas vezes o símbolo s aparece na sequência i (o M, id k, fica de fora)
+    contagens = np.stack([(X == s).sum(axis=1) for s in range(k)], axis=1)  # (n, k)
+    # argmax devolve o primeiro máximo, ou seja, o menor id em caso de empate
+    return contagens.argmax(axis=1)
 
 
 def posicao_de_controle(p, gap: int) -> np.ndarray:
@@ -59,7 +63,29 @@ def teste_de_troca(modelo, X, p, gap: int, k: int) -> dict:
     muda_controle perto de 0.
     """
     # TODO: teste de troca
-    raise NotImplementedError("TODO: teste de troca")
+    X = np.asarray(X)
+    p = np.asarray(p)
+    linhas = np.arange(len(X))
+    alvo = p - gap
+    controle = posicao_de_controle(p, gap)
+
+    original = prever(modelo, X)
+
+    # Troca no alvo: a resposta deveria passar a ser o novo símbolo.
+    X_alvo = X.copy()
+    novo_alvo = (X_alvo[linhas, alvo] + 1) % k
+    X_alvo[linhas, alvo] = novo_alvo
+    pred_alvo = prever(modelo, X_alvo)
+
+    # Troca no controle: a resposta não deveria mudar.
+    X_controle = X.copy()
+    X_controle[linhas, controle] = (X_controle[linhas, controle] + 1) % k
+    pred_controle = prever(modelo, X_controle)
+
+    return {
+        "segue_troca": float(np.mean(pred_alvo == novo_alvo)),
+        "muda_controle": float(np.mean(pred_controle != original)),
+    }
 
 
 # ----------------------------------------------------------------------------

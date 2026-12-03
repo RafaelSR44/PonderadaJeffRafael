@@ -34,7 +34,14 @@ def codificacao_posicional(comprimento: int, d_modelo: int) -> torch.Tensor:
     d_modelo é sempre par.
     """
     # TODO: codificação de posição senoidal
-    raise NotImplementedError("TODO: codificação de posição senoidal")
+    # Conta em float64 para não perder precisão nos ângulos e devolve em float32.
+    pos = torch.arange(comprimento, dtype=torch.float64).unsqueeze(1)        # (T, 1)
+    dois_i = torch.arange(0, d_modelo, 2, dtype=torch.float64)                # (d/2,)
+    angulos = pos / torch.pow(10000.0, dois_i / d_modelo)                     # (T, d/2)
+    pe = torch.zeros(comprimento, d_modelo, dtype=torch.float64)
+    pe[:, 0::2] = torch.sin(angulos)
+    pe[:, 1::2] = torch.cos(angulos)
+    return pe.float()
 
 
 class AtencaoMultiCabeca(nn.Module):
@@ -67,7 +74,22 @@ class AtencaoMultiCabeca(nn.Module):
         #   4. pesos = softmax das notas na última dimensão
         #   5. junte as cabeças de pesos @ V de volta em (lote, T, d_modelo) e aplique Wo
         # TODO: atenção com várias cabeças
-        raise NotImplementedError("TODO: atenção com várias cabeças")
+        lote, T, _ = x.shape
+
+        def separar(t: torch.Tensor) -> torch.Tensor:
+            # (lote, T, d_modelo) -> (lote, T, n_cabecas, d_cabeca) -> (lote, n_cabecas, T, d_cabeca)
+            return t.view(lote, T, self.n_cabecas, self.d_cabeca).transpose(1, 2)
+
+        q = separar(self.Wq(x))
+        k = separar(self.Wk(x))
+        v = separar(self.Wv(x))
+
+        notas = q @ k.transpose(-2, -1) / math.sqrt(self.d_cabeca)  # (lote, n_cabecas, T, T)
+        pesos = torch.softmax(notas, dim=-1)
+
+        y = pesos @ v                                                # (lote, n_cabecas, T, d_cabeca)
+        y = y.transpose(1, 2).reshape(lote, T, self.d_modelo)       # junta as cabeças
+        return self.Wo(y), pesos
 
 
 class BlocoEncoder(nn.Module):
@@ -92,7 +114,10 @@ class BlocoEncoder(nn.Module):
 
     def forward(self, x: torch.Tensor):
         # TODO: bloco do encoder
-        raise NotImplementedError("TODO: bloco do encoder")
+        saida_atencao, pesos = self.atencao(self.norm1(x))
+        x = x + saida_atencao
+        x = x + self.ff(self.norm2(x))
+        return x, pesos
 
 
 class TransformerAbM(nn.Module):
